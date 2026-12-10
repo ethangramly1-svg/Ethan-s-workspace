@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d14">
+<title>Cat's Cradle — String Physics Simulator</title>
+<meta name="claude:search" content="An interactive string-game simulator where two pairs of cartoon hands hold a glowing physics-driven loop of string. Drag fingertips, pinch and loop strands, or follow a guided tutorial through classic string figures like Soldier's Bed, Diamonds and Cat's Eye. Dark-mode canvas with a control panel for tension, gravity and string material.">
+<style>
+  :root{
+    --bg:#0b0d14; --panel:#11141f; --card:#161a28; --line:#252b40; --line2:#30374f;
+    --text:#e7e9f3; --muted:#8c93ad; --accent:#7c9cff; --accent2:#3dffb5; --warn:#ffb547; --danger:#ff6b7a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden;
+    -webkit-tap-highlight-color:transparent}
+  #app{display:flex;width:100vw;height:100vh;height:100dvh}
+  #stage{position:relative;flex:1;min-width:0;min-height:0;background:radial-gradient(1200px 800px at 50% 40%,#141829 0%,#0b0d14 70%)}
+  #cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+  #hud{position:absolute;left:12px;top:10px;pointer-events:none;display:flex;flex-direction:column;gap:4px}
+  #hud .t1{font-size:13px;font-weight:700;letter-spacing:.3px;color:#fff;text-shadow:0 1px 6px #000}
+  #hud .t2{font-size:11px;color:var(--muted);text-shadow:0 1px 4px #000}
+  #toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-10px);background:rgba(22,26,40,.94);
+    border:1px solid var(--line2);color:var(--text);padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;
+    transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:80%;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #panel{width:350px;flex:none;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;
+    padding:14px 14px 24px;scrollbar-width:thin;scrollbar-color:#2a3048 transparent}
+  .brand{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
+  .brand h1{font-size:18px;margin:0;letter-spacing:.2px}
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#25304f,#161b2c);
+    display:grid;place-items:center;border:1px solid var(--line2)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .lbl{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+  .seg{display:flex;background:#0e111b;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:8px 6px;border-radius:7px;font-weight:600;font-size:13px;cursor:pointer}
+  .seg button.on{background:linear-gradient(180deg,#2c3760,#222b4a);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
+  .seg.small button{font-size:12px;padding:6px 4px}
+  button{font-family:inherit}
+  .btn{border:1px solid var(--line2);background:#1c2133;color:var(--text);padding:8px 10px;border-radius:9px;font-size:13px;
+    font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,transform .05s;white-space:nowrap}
+  .btn:hover{background:#232a40;border-color:#3b4466}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:linear-gradient(180deg,#4d68d8,#3a52b5);border-color:#5b77e8;color:#fff}
+  .btn.primary:hover{background:linear-gradient(180deg,#5874e6,#435cc2)}
+  .btn.danger{border-color:#5a2a35;background:#2a1820;color:#ffc2ca}
+  .btn.danger:hover{background:#38202a}
+  .btn.toggle.on{background:#3b2c12;border-color:#a8761c;color:#ffd27a}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{flex:1}
+  .row + .row{margin-top:8px}
+  select{width:100%;background:#0e111b;color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:8px;font-size:13px}
+  .stepHead{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+  .tag{font-size:11px;padding:3px 8px;border-radius:99px;border:1px solid var(--line2);background:#0e111b}
+  .tag.p1{color:#b9bcff;border-color:#4b4f8a}
+  .tag.p2{color:#8ff0e4;border-color:#2f6b72}
+  #stepTitle{margin:8px 0 6px;font-size:17px}
+  #stepText{margin:0 0 10px;font-size:13px;line-height:1.5;color:#c6cadb}
+  #pickList{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-direction:column;gap:6px}
+  #pickList li{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.35;padding:7px 8px;border-radius:8px;
+    background:#0f1320;border:1px solid var(--line)}
+  #pickList li .box{flex:none;width:16px;height:16px;border-radius:5px;border:1.5px solid #ffd65a;margin-top:1px;display:grid;place-items:center;font-size:11px}
+  #pickList li.done{opacity:.7}
+  #pickList li.done .box{background:#2ecc8f;border-color:#2ecc8f;color:#062}
+  .dots{display:flex;gap:5px;justify-content:center;margin-top:10px}
+  .dots span{width:8px;height:8px;border-radius:50%;background:#2a3048;cursor:pointer}
+  .dots span.on{background:var(--accent)}
+  .dots span.past{background:#4a5a9a}
+  .slider{margin:9px 0}
+  .slider .top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
+  .slider .top span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;background:#0e111b;border-radius:99px;border:1px solid var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#dfe5ff;border:3px solid #4d68d8;cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#dfe5ff;border:3px solid #4d68d8;cursor:pointer}
+  .checks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  .checks label{display:flex;gap:6px;align-items:center;font-size:12.5px;color:#c6cadb;cursor:pointer}
+  .checks input{accent-color:#4d68d8}
+  .swatches{display:flex;gap:8px}
+  .sw{flex:1;border:1px solid var(--line2);background:#0e111b;border-radius:10px;padding:8px 6px;color:var(--text);font-size:11.5px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .sw i{display:block;width:100%;height:8px;border-radius:99px}
+  .sw.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5;margin:8px 0 0}
+  .help ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;color:#c6cadb}
+  .help b{color:#fff}
+  #stats{font-size:11px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums;margin-top:6px}
+  kbd{font-family:inherit;font-size:11px;background:#0e111b;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media (max-width:860px){
+    #app{flex-direction:column}
+    #panel{width:100%;border-left:0;border-top:1px solid var(--line);max-height:44vh;max-height:44dvh;padding:10px}
+    #stage{flex:1}
+    .brand{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" aria-label="Cat's Cradle string simulation canvas"></canvas>
+    <div id="hud"><div class="t1" id="hudTitle">Cat's Cradle</div><div class="t2" id="hudSub"></div></div>
+    <div id="toast"></div>
+  </div>
+
+  <aside id="panel">
+    <header class="brand">
+      <div class="logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3dffb5" stroke-width="1.8" stroke-linecap="round">
+          <path d="M3 6 L21 6 M3 18 L21 18 M3 6 L21 18 M3 18 L21 6"/><circle cx="3" cy="6" r="1.6" fill="#3dffb5"/><circle cx="21" cy="6" r="1.6" fill="#3dffb5"/><circle cx="3" cy="18" r="1.6" fill="#3dffb5"/><circle cx="21" cy="18" r="1.6" fill="#3dffb5"/>
+        </svg>
+      </div>
+      <div><h1>Cat's Cradle</h1><p>Verlet string physics · two players</p></div>
+    </header>
+
+    <section class="card">
+      <span class="lbl">Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-mode="guided" class="on">Guided Tutorial</button>
+        <button data-mode="free">Free Play</button>
+      </div>
+    </section>
+
+    <section class="card" id="guideCard">
+      <div class="stepHead"><span id="stepNum">Step 1 / 8</span><span id="holderTag" class="tag p1">Player 1 holds</span></div>
+      <h2 id="stepTitle">—</h2>
+      <p id="stepText"></p>
+      <ul id="pickList"></ul>
+      <div class="row">
+        <button class="btn" id="prevStep" title="Previous step">◀ Prev</button>
+        <button class="btn primary" id="autoStep" title="Let the simulation perform this move (Space)">Auto-perform</button>
+        <button class="btn" id="nextStep" title="Skip to next step">Next ▶</button>
+      </div>
+      <div class="dots" id="stepDots"></div>
+    </section>
+
+    <section class="card">
+      <span class="lbl" id="formLbl">Formation presets</span>
+      <div class="row">
+        <select id="formSel" aria-label="Formation preset"></select>
+        <button class="btn primary" id="morphBtn" style="flex:none">Morph</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="lbl">Hands &amp; grabbing</span>
+      <div class="seg small" id="grabSeg">
+        <button data-g="auto" class="on" title="Grab fingertips at their centre, string elsewhere">Auto</button>
+        <button data-g="finger" title="Only drag finger anchors">Fingers</button>
+        <button data-g="string" title="Only pinch / scoop string">String</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn toggle" id="lockBtn" title="Tap a finger to pin/unpin it. Drag a finger to place it and lock it there. (L)">🔒 Pin/Lock Finger</button>
+        <button class="btn" id="unlockAll" style="flex:none">Unlock all</button>
+      </div>
+      <p class="hint">Pinned fingers hold their position and tension while you work other fingers. Double-tap any fingertip to toggle its pin. Long-press / right-click a fingertip to drop all its loops.</p>
+    </section>
+
+    <section class="card">
+      <span class="lbl">Physics</span>
+      <div class="slider"><div class="top"><span>String Tension</span><span id="v_tension"></span></div><input type="range" id="s_tension" min="0" max="1" step="0.01" value="0.55"></div>
+      <div class="slider"><div class="top"><span>Elasticity</span><span id="v_elasticity"></span></div><input type="range" id="s_elasticity" min="0" max="1" step="0.01" value="0.3"></div>
+      <div class="slider"><div class="top"><span>Gravity</span><span id="v_gravity"></span></div><input type="range" id="s_gravity" min="0" max="1" step="0.01" value="0.03"></div>
+      <div class="slider"><div class="top"><span>Damping</span><span id="v_damping"></span></div><input type="range" id="s_damping" min="0" max="1" step="0.01" value="0.35"></div>
+      <div class="checks">
+        <label><input type="checkbox" id="c_self" checked> Self-collision</label>
+        <label><input type="checkbox" id="c_slide" checked> Loops slide</label>
+        <label><input type="checkbox" id="c_hold" checked> Crossing friction</label>
+        <label><input type="checkbox" id="c_labels" checked> Finger labels</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="lbl">String material</span>
+      <div class="swatches" id="swatches">
+        <button class="sw on" data-m="neon"><i style="background:linear-gradient(90deg,#3dffb5,#8affd9);box-shadow:0 0 8px #3dffb5"></i>Neon Yarn</button>
+        <button class="sw" data-m="red"><i style="background:repeating-linear-gradient(60deg,#c7352b 0 4px,#8e1f18 4px 7px)"></i>Red Twine</button>
+        <button class="sw" data-m="rainbow"><i style="background:linear-gradient(90deg,#ff4d4d,#ffb84d,#f2ff4d,#4dff88,#4dd2ff,#7a4dff,#ff4dd2)"></i>Rainbow Cord</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <button class="btn" id="undoBtn" title="Ctrl/Cmd + Z">↶ Undo Last Move</button>
+        <button class="btn danger" id="resetBtn" title="R">⟲ Reset String</button>
+      </div>
+    </section>
+
+    <section class="card help">
+      <span class="lbl">How to play</span>
+      <ul>
+        <li><b>Drag a fingertip</b> to move it; the string resists over-stretching and drags unpinned fingers along.</li>
+        <li><b>Pinch</b> any strand to pull or scoop it. A pinched strand is lifted <i>over</i> the others.</li>
+        <li><b>Drop</b> a pinched strand on a fingertip to loop it on. Grab a loop at a fingertip to lift it off and transfer it.</li>
+        <li><b>Guided:</b> drag each <span style="color:#ffd65a">glowing strand</span> into its pulsing target ring.</li>
+        <li>Multi-touch works: hold with one finger, pull with another.</li>
+        <li><kbd>Space</kbd> auto-step · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>L</kbd> lock tool</li>
+      </ul>
+    </section>
+    <div id="stats"></div>
+  </aside>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   CONSTANTS
+   ===================================================================== */
+const N = 240;                 // particles in the closed loop (240 segments)
+const REG_W = 1000, REG_H = 800; // each player's region, world units
+const FR = 13;                 // fingertip peg radius
+const SW = 6;                  // string width
+const FROW = [0.05, 0.42, 0.60, 0.76, 0.92];   // finger rows (0 = near side, 1 = far side)
+const FU   = [0.13, 0.06, 0.05, 0.06, 0.085];  // finger column offset from the hand edge
+const FNAMES = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+const FLETTER = ['T', 'I', 'M', 'R', 'P'];
+const FCODE = { T: 0, I: 1, M: 2, R: 3, P: 4 };
+const TAU = Math.PI * 2;
+const HALO = 'rgba(13,16,27,0.94)';
+
+const MATERIALS = {
+  neon:    { main: '#3dffb5', edge: '#0a5c44', tick: 'rgba(0,75,52,0.55)', hi: 'rgba(225,255,244,0.75)', glow: 'rgba(61,255,181,0.14)' },
+  red:     { main: '#c7352b', edge: '#4f0f0a', tick: 'rgba(55,6,3,0.62)',   hi: 'rgba(255,196,176,0.42)', glow: null },
+  rainbow: { rainbow: true, edge: 'rgba(16,16,26,0.9)', tick: 'rgba(255,255,255,0.33)', hi: 'rgba(255,255,255,0.55)', glow: 'rgba(255,255,255,0.05)' }
+};
+
+/* =====================================================================
+   FORMATION LIBRARY
+   Each path is the closed loop's cyclic route, in the holder's frame:
+   'LT' = holder's viewer-left hand thumb, 'RI' = viewer-right index, ...
+   {v:[u,t]} = crossing friction node (u: 0..1 left→right, t: 0 = thumb row,
+   1 = index row). z = stacking depth used for over/under crossings.
+   ===================================================================== */
+const FORMS = {
+  pos1:     { name: 'Position 1 (setup)', holder: 1, path: ['LT', 'RT', 'RP', 'LP'] },
+  openA:    { name: 'Opening Position (Position A)', holder: 1,
+              path: ['LT', 'RT', { f: 'LI', z: 0.95 }, 'RP', 'LP', { f: 'RI', z: 0.05 }] },
+  soldier:  { name: "Soldier's Bed", holder: 2,
+              path: ['LT', 'LI', { v: [0.24, 0.12], z: 0.9 }, { v: [0.76, 0.12], z: 0.9 }, 'RI', 'RT',
+                     { v: [0.76, 0.88], z: 0.1 }, { v: [0.24, 0.88], z: 0.1 }] },
+  candles:  { name: 'Candles', holder: 1,
+              path: ['LT', 'RT', { v: [0.8, 0.7], z: 0.9 }, { v: [0.2, 0.7], z: 0.9 }, 'LT', 'LI', 'RI',
+                     { v: [0.8, 0.3], z: 0.1 }, { v: [0.2, 0.3], z: 0.1 }, 'LI'] },
+  manger:   { name: 'Manger', holder: 2,
+              path: ['LT', 'RT', { f: 'LI', z: 0.9 }, 'LP', 'RP', { f: 'RI', z: 0.1 }] },
+  diamonds: { name: 'Diamonds', holder: 1,
+              path: ['LT', { v: [0.5, 1.3], z: 0.9 }, 'RT', 'RI', { v: [0.5, -0.25], z: 0.1 }, 'LI'] },
+  catseye:  { name: "Cat's Eye", holder: 2,
+              path: ['LT', 'RT', { v: [0.5, 0.78], z: 0.9 }, 'LT', 'LI', 'RI', { v: [0.5, 0.22], z: 0.1 }, 'LI'] },
+  fish:     { name: 'Fish in a Dish', holder: 1,
+              path: ['LT', 'RT', { v: [0.66, 0.56], z: 0.8 }, { v: [0.52, 0.74], z: 0.9 }, { v: [0.36, 0.44], z: 0.8 }, 'LI', 'RI',
+                     { v: [0.66, 0.44], z: 0.2 }, { v: [0.52, 0.26], z: 0.1 }, { v: [0.36, 0.56], z: 0.2 }] }
+};
+const PRESETS = ['openA', 'soldier', 'candles', 'manger', 'diamonds', 'catseye', 'fish'];
+
+/* Guided sequence. picks: seg = segment index of the CURRENT formation's
+   path (waypoint k → k+1); to = finger code on the NEXT formation's holder. */
+const STEPS = [
+  { form: 'pos1', next: 'openA', title: 'Setup — Position 1',
+    text: 'Player 1 holds the loop on both thumbs and both little fingers: a near string runs thumb-to-thumb, a far string pinky-to-pinky, and a palm string crosses each hand. To make Opening A, the right index picks up the left palm string, then the left index picks up the right palm string.',
+    picks: [{ seg: 3, to: 'RI' }, { seg: 1, to: 'LI' }] },
+  { form: 'openA', next: 'soldier', title: 'Opening Position (Position A)',
+    text: 'The classic opening: straight near and far strings with the two index loops interlocking in a long diamond. Player 2 pinches each crossing between thumb and index, pulls outward, swoops around the outside of the straight strings and comes up through the centre, spreading thumbs and index fingers.',
+    picks: [{ seg: 1, to: 'LT' }, { seg: 5, to: 'LI' }, { seg: 4, to: 'RT' }, { seg: 2, to: 'RI' }] },
+  { form: 'soldier', next: 'candles', title: "Soldier's Bed",
+    text: "Player 2 holds the Soldier's Bed: two long parallel strings with an X at each end. Player 1 pinches the X's, pulls them out to the sides, turns them down around the long strings and pushes thumbs and index fingers up through the middle.",
+    picks: [{ seg: 1, to: 'LI' }, { seg: 7, to: 'LT' }, { seg: 3, to: 'RI' }, { seg: 5, to: 'RT' }] },
+  { form: 'candles', next: 'manger', title: 'Candles',
+    text: 'Player 1 holds Candles: two straight inner strings (the candles) inside the near/far frame. Player 2 hooks the inner strings with the little fingers and pulls them apart, then dives thumbs and index fingers around the crossings and up through the centre.',
+    picks: [{ seg: 2, to: 'RP' }, { seg: 7, to: 'LP' }, { seg: 1, to: 'RT' }, { seg: 8, to: 'LT' }] },
+  { form: 'manger', next: 'diamonds', title: 'Manger',
+    text: 'Player 2 holds the Manger — the Cradle turned upside down, framed by the little-finger string. Player 1 pinches the two crossing strings, pulls them out over the side strings and pushes thumbs and index fingers up through the centre.',
+    picks: [{ seg: 1, to: 'RT' }, { seg: 5, to: 'LT' }, { seg: 0, to: 'LI' }, { seg: 3, to: 'RI' }] },
+  { form: 'diamonds', next: 'catseye', title: 'Diamonds',
+    text: 'Player 1 holds Diamonds: a central diamond flanked by two triangles. Player 2 pinches where the strings cross, pulls outward, goes down around the outer strings and comes up through the middle diamond.',
+    picks: [{ seg: 0, to: 'LT' }, { seg: 4, to: 'LI' }, { seg: 1, to: 'RT' }, { seg: 3, to: 'RI' }] },
+  { form: 'catseye', next: 'fish', title: "Cat's Eye",
+    text: "Player 2 holds the Cat's Eye: a diamond 'eye' between two triangles, inside the near and far strings. Player 1 enters the side triangles from above with thumbs and index fingers, turns down and scoops up through the centre.",
+    picks: [{ seg: 1, to: 'RT' }, { seg: 2, to: 'LT' }, { seg: 5, to: 'RI' }, { seg: 6, to: 'LI' }] },
+  { form: 'fish', next: null, title: 'Fish in a Dish',
+    text: 'The finale: a crossed lens — the fish — lying in the dish made by the near and far strings. You completed the classic sequence! Restart, or switch to Free Play and invent your own figures.',
+    picks: [] }
+];
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const px = new Float32Array(N), py = new Float32Array(N);
+const ox = new Float32Array(N), oy = new Float32Array(N);
+const pz = new Float32Array(N);              // depth (stacking order)
+const invm = new Float32Array(N);
+const pinMask = new Uint8Array(N);
+const cum = new Float32Array(N + 1);
+const wsAtt = new Int16Array(N);             // wrap segment → attachment index
+const wsHalf = new Uint8Array(N);
+let restBase = 4;
+let atts = [];      // {type:'f', F, i, dir, ...wrap geometry} | {type:'v', i, p, u, t}
+let pinches = [];   // {i, x, y, tx, ty}
+let crossings = [];
+let segRanges = [];
+let currentForm = 'pos1';
+let morph = null;
+let layout = 'portrait', worldW = REG_W, worldH = REG_H * 2;
+let mode = 'guided';
+let grabMode = 'auto', lockMode = false;
+let frameNo = 0;
+const view = { s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+const params = { tension: 0.55, elasticity: 0.3, gravity: 0.03, damping: 0.35,
+                 selfCollide: true, slide: true, holdX: true, labels: true, material: 'neon' };
+const guided = { step: 0, done: [], timer: null };
+const undoStack = [];
+const pointers = new Map();
+let hover = null;
+let lastTap = { F: -1, t: 0 };
+let stats = { fps: 60, stretch: 0 };
+
+/* Fingers: 20 anchors (2 players × 2 hands × 5 fingers) */
+const fingers = [];
+for (const p of [1, 2]) for (const side of ['L', 'R']) for (let f = 0; f < 5; f++) {
+  fingers.push({ idx: fingers.length, p, side, f,
+                 hand: p === 1 ? side : (side === 'L' ? 'R' : 'L'),
+                 x: 0, y: 0, hx: 0, hy: 0, tx: 0, ty: 0, locked: false, drag: false });
+}
+const fingerIdx = (p, side, f) => (p - 1) * 10 + (side === 'L' ? 0 : 5) + f;
+const fingerByCode = (p, code) => fingers[fingerIdx(p, code[0], FCODE[code[1]])];
+const fingerLabel = F => `P${F.p} ${F.hand === 'L' ? 'Left' : 'Right'} ${FNAMES[F.f]}`;
+
+/* =====================================================================
+   GEOMETRY / LAYOUT
+   ===================================================================== */
+function regionOriginFor(lay, p) {
+  return lay === 'landscape' ? { x: p === 1 ? 0 : REG_W, y: 0 } : { x: 0, y: p === 1 ? REG_H : 0 };
+}
+const regionOrigin = p => regionOriginFor(layout, p);
+const wToY = (p, w) => p === 1 ? 740 - w * 660 : 60 + w * 660;
+function uwWorld(p, u, t) {
+  const w = FROW[0] + t * (FROW[1] - FROW[0]);
+  const o = regionOrigin(p);
+  return { x: o.x + 70 + u * 860, y: o.y + wToY(p, w) };
+}
+function computeHomes() {
+  for (const F of fingers) {
+    const u = F.side === 'L' ? FU[F.f] : 1 - FU[F.f];
+    const o = regionOrigin(F.p);
+    F.hx = o.x + 70 + u * 860;
+    F.hy = o.y + wToY(F.p, FROW[F.f]);
+  }
+}
+function handDisp(p, side) {
+  let x = 0, y = 0;
+  for (let f = 0; f < 5; f++) { const F = fingers[fingerIdx(p, side, f)]; x += F.x - F.hx; y += F.y - F.hy; }
+  return { x: x / 5, y: y / 5 };
+}
+function viaTarget(a) {
+  const b = uwWorld(a.p, a.u, a.t);
+  const dL = handDisp(a.p, 'L'), dR = handDisp(a.p, 'R');
+  return { x: b.x + dL.x * (1 - a.u) + dR.x * a.u, y: b.y + dL.y * (1 - a.u) + dR.y * a.u };
+}
+const cyc = i => ((i % N) + N) % N;
+const cycDist = (a, b) => { const d = Math.abs(a - b) % N; return Math.min(d, N - d); };
+const inRange = (i, r) => r && cyc(i - r.i0) <= r.count;
+
+function remapLayout(oldLay, newLay) {
+  const shift = (x, y, inP2) => {
+    const o = regionOriginFor(oldLay, inP2 ? 2 : 1), n = regionOriginFor(newLay, inP2 ? 2 : 1);
+    return [x - o.x + n.x, y - o.y + n.y];
+  };
+  const isP2 = (x, y) => oldLay === 'landscape' ? x >= REG_W : y < REG_H;
+  for (let i = 0; i < N; i++) {
+    const p2 = isP2(px[i], py[i]);
+    const a = shift(px[i], py[i], p2), b = shift(ox[i], oy[i], p2);
+    px[i] = a[0]; py[i] = a[1]; ox[i] = b[0]; oy[i] = b[1];
+  }
+  for (const F of fingers) { const a = shift(F.x, F.y, F.p === 2); F.x = a[0]; F.y = a[1]; F.tx = F.x; F.ty = F.y; }
+  for (const P of pinches) { const a = shift(P.x, P.y, isP2(P.x, P.y)); P.x = P.tx = a[0]; P.y = P.ty = a[1]; }
+}
+function setLayout(nl, remap) {
+  if (morph) finishMorph();
+  const old = layout;
+  layout = nl;
+  worldW = nl === 'landscape' ? REG_W * 2 : REG_W;
+  worldH = nl === 'landscape' ? REG_H : REG_H * 2;
+  computeHomes();
+  if (remap && old !== nl) remapLayout(old, nl);
+}
+
+/* =====================================================================
+   CANVAS / VIEW
+   ===================================================================== */
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+const stage = document.getElementById('stage');
+let layoutReady = false;
+function resize() {
+  const r = stage.getBoundingClientRect();
+  view.w = Math.max(1, r.width); view.h = Math.max(1, r.height);
+  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(view.w * view.dpr);
+  canvas.height = Math.round(view.h * view.dpr);
+  const sL = Math.min(view.w / (2 * REG_W), view.h / REG_H);
+  const sP = Math.min(view.w / REG_W, view.h / (2 * REG_H));
+  const nl = sL >= sP ? 'landscape' : 'portrait';
+  if (!layoutReady) { setLayout(nl, false); layoutReady = true; }
+  else if (nl !== layout) setLayout(nl, true);
+  view.s = (layout === 'landscape' ? sL : sP) * 0.98;
+  view.ox = (view.w - worldW * view.s) / 2;
+  view.oy = (view.h - worldH * view.s) / 2;
+}
+function toWorld(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left - view.ox) / view.s, y: (e.clientY - r.top - view.oy) / view.s };
+}
+
+/* =====================================================================
+   PHYSICS
+   ===================================================================== */
+const curRest = () => restBase * (1.08 - params.tension * 0.16);
+const curMaxStretch = () => 1.02 + params.elasticity * 0.3;
+
+function layerFingers() {
+  const cnt = new Uint8Array(fingers.length);
+  for (const a of atts) if (a.type === 'f') { a.layer = cnt[a.F]++; }
+}
+
+function wrapGeom(a, dir, out) {
+  const F = fingers[a.F];
+  const R = FR + (a.layer || 0) * 3.6;
+  const ia = cyc(a.i - 5), ib = cyc(a.i + 5);
+  const ax = px[ia] - F.x, ay = py[ia] - F.y, bx = px[ib] - F.x, by = py[ib] - F.y;
+  const dA = Math.hypot(ax, ay), dB = Math.hypot(bx, by);
+  const phA = Math.atan2(ay, ax), phB = Math.atan2(by, bx);
+  const alA = dA > R ? Math.acos(R / dA) : 0, alB = dB > R ? Math.acos(R / dB) : 0;
+  const tIn = phA + dir * alA, tOut = phB - dir * alB;
+  let len = ((tOut - tIn) * dir) % TAU; if (len < 0) len += TAU;
+  if (out.len !== undefined && out.dir === dir && Math.abs(len - out.len) > Math.PI) len = out.len < Math.PI ? 0.15 : TAU - 0.2;
+  len = Math.min(TAU - 0.2, Math.max(0.15, len));
+  out.tIn = tIn; out.len = len; out.R = R; out.cx = F.x; out.cy = F.y;
+  return out;
+}
+function chooseDir(a) {
+  const F = fingers[a.F];
+  const outward = F.side === 'L' ? Math.PI : 0;
+  let best = 1, bestScore = Infinity;
+  for (const dir of [1, -1]) {
+    const g = wrapGeom(a, dir, {});
+    const mid = g.tIn + dir * g.len / 2;
+    let d = Math.abs(((mid - outward) % TAU + TAU + Math.PI) % TAU - Math.PI);
+    const score = d + 0.25 * g.len;
+    if (score < bestScore) { bestScore = score; best = dir; }
+  }
+  return best;
+}
+function updateWraps() {
+  layerFingers();
+  for (const a of atts) {
+    if (a.type !== 'f') continue;
+    wrapGeom(a, a.dir, a); a.dirSet = a.dir;
+    const t1 = a.tIn + a.dir * a.len / 2, t2 = a.tIn + a.dir * a.len;
+    a.x0 = a.cx + a.R * Math.cos(a.tIn); a.y0 = a.cy + a.R * Math.sin(a.tIn);
+    a.x1 = a.cx + a.R * Math.cos(t1);    a.y1 = a.cy + a.R * Math.sin(t1);
+    a.x2 = a.cx + a.R * Math.cos(t2);    a.y2 = a.cy + a.R * Math.sin(t2);
+  }
+}
+function buildPinMask() {
+  pinMask.fill(0);
+  for (const a of atts) if (a.type === 'f') { pinMask[cyc(a.i - 1)] = 1; pinMask[a.i] = 1; pinMask[cyc(a.i + 1)] = 1; }
+  for (const P of pinches) pinMask[P.i] = 1;
+  for (let i = 0; i < N; i++) invm[i] = pinMask[i] ? 0 : 1;
+}
+function applyPins() {
+  for (const a of atts) {
+    if (a.type !== 'f') continue;
+    const i0 = cyc(a.i - 1), i2 = cyc(a.i + 1);
+    px[i0] = a.x0; py[i0] = a.y0; px[a.i] = a.x1; py[a.i] = a.y1; px[i2] = a.x2; py[i2] = a.y2;
+  }
+  for (const P of pinches) { px[P.i] = P.x; py[P.i] = P.y; }
+}
+function sortedPins(includeVias) {
+  const pins = [];
+  for (const a of atts) if (a.type === 'f' || includeVias) pins.push({ i: a.i, a });
+  for (const P of pinches) pins.push({ i: P.i, P });
+  pins.sort((m, n) => m.i - n.i);
+  return pins;
+}
+
+/* Rope-length limit: two hard pins can never be further apart than the
+   string between them allows. Movable pins (dragged / idle fingers,
+   pinches) are pushed back so the string never over-stretches. */
+function ropeLimit(maxPerSeg) {
+  const pins = sortedPins(false);
+  if (pins.length < 2) return;
+  const pos = q => q.P ? q.P : fingers[q.a.F];
+  const mob = q => {
+    if (q.P) return 1;
+    const F = fingers[q.a.F];
+    return F.locked ? 0 : (F.drag ? 1 : 0.55);
+  };
+  for (let it = 0; it < 8; it++) {
+    for (let j = 0; j < pins.length; j++) {
+      const A = pins[j], B = pins[(j + 1) % pins.length];
+      if (A === B) continue;
+      if (A.a && B.a && A.a.F === B.a.F) continue;
+      const gap = cyc(B.i - A.i) || N;
+      const maxLen = gap * maxPerSeg + (A.a ? FR * 1.6 : 0) + (B.a ? FR * 1.6 : 0);
+      const pa = pos(A), pb = pos(B);
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, d = Math.hypot(dx, dy);
+      if (d <= maxLen || d < 1e-6) continue;
+      const mA = mob(A), mB = mob(B), m = mA + mB;
+      if (m === 0) continue;
+      const ex = d - maxLen, nx = dx / d, ny = dy / d;
+      pa.x += nx * ex * mA / m; pa.y += ny * ex * mA / m;
+      pb.x -= nx * ex * mB / m; pb.y -= ny * ex * mB / m;
+    }
+  }
+}
+
+/* Self-collision via a uniform spatial hash. Strands on the same depth
+   layer repel; strands on different layers pass over/under each other. */
+const CELL = 12;
+let gridW = 0, gridH = 0, gridHead = new Int32Array(1);
+const gridNext = new Int32Array(N);
+function selfCollide() {
+  const gw = Math.ceil((worldW + 400) / CELL), gh = Math.ceil((worldH + 400) / CELL);
+  if (gw !== gridW || gh !== gridH) { gridW = gw; gridH = gh; gridHead = new Int32Array(gw * gh); }
+  gridHead.fill(-1);
+  const cx = new Int32Array(N), cy = new Int32Array(N);
+  for (let i = 0; i < N; i++) {
+    let gx = Math.floor((px[i] + 200) / CELL), gy = Math.floor((py[i] + 200) / CELL);
+    gx = gx < 0 ? 0 : gx >= gw ? gw - 1 : gx; gy = gy < 0 ? 0 : gy >= gh ? gh - 1 : gy;
+    cx[i] = gx; cy[i] = gy;
+    const c = gy * gw + gx; gridNext[i] = gridHead[c]; gridHead[c] = i;
+  }
+  const minD = SW * 1.15, minD2 = minD * minD;
+  for (let i = 0; i < N; i++) {
+    for (let yy = cy[i] - 1; yy <= cy[i] + 1; yy++) {
+      if (yy < 0 || yy >= gh) continue;
+      for (let xx = cx[i] - 1; xx <= cx[i] + 1; xx++) {
+        if (xx < 0 || xx >= gw) continue;
+        for (let j = gridHead[yy * gw + xx]; j !== -1; j = gridNext[j]) {
+          if (j <= i || cycDist(i, j) < 8) continue;
+          if (Math.abs(pz[i] - pz[j]) > 0.2) continue;
+          const w1 = invm[i], w2 = invm[j], w = w1 + w2;
+          if (w === 0) continue;
+          const dx = px[j] - px[i], dy = py[j] - py[i], d2 = dx * dx + dy * dy;
+          if (d2 >= minD2 || d2 < 1e-8) continue;
+          const d = Math.sqrt(d2), c = (minD - d) / d * 0.5 / w;
+          px[i] -= dx * c * w1; py[i] -= dy * c * w1;
+          px[j] += dx * c * w2; py[j] += dy * c * w2;
+        }
+      }
+    }
+  }
+}
+
+function physicsStep(h) {
+  const g = params.gravity * 2400;
+  const damp = 0.999 - params.damping * 0.08;
+  const k = 1 - params.elasticity * 0.8;
+  const maxS = curMaxStretch();
+  const rest = curRest();
+
+  // Finger anchors: dragged → pointer, unlocked → spring home, locked → stay
+  for (const F of fingers) {
+    if (F.drag) { F.x = F.tx; F.y = F.ty; }
+    else if (!F.locked) { F.x += (F.hx - F.x) * 0.07; F.y += (F.hy - F.y) * 0.07; }
+  }
+  for (const P of pinches) { P.x = P.tx; P.y = P.ty; }
+  ropeLimit(rest * maxS * 0.97);
+  buildPinMask();
+  updateWraps();
+
+  // Verlet integration
+  const maxV = 26;
+  for (let i = 0; i < N; i++) {
+    if (pinMask[i]) { ox[i] = px[i]; oy[i] = py[i]; continue; }
+    let vx = (px[i] - ox[i]) * damp, vy = (py[i] - oy[i]) * damp;
+    const v = Math.hypot(vx, vy);
+    if (v > maxV) { vx *= maxV / v; vy *= maxV / v; }
+    ox[i] = px[i]; oy[i] = py[i];
+    px[i] += vx; py[i] += vy + g * h * h;
+  }
+  applyPins();
+
+  const vias = params.holdX ? atts.filter(a => a.type === 'v').map(a => ({ a, t: viaTarget(a) })) : [];
+  const iters = 12;
+  for (let it = 0; it < iters; it++) {
+    const fwd = (it & 1) === 0;
+    // Distance constraints (stretch resisted strongly, compression weakly — it's a string)
+    for (let s = 0; s < N; s++) {
+      const i = fwd ? s : N - 1 - s, j = i === N - 1 ? 0 : i + 1;
+      const w1 = invm[i], w2 = invm[j], w = w1 + w2;
+      if (w === 0) continue;
+      const dx = px[j] - px[i], dy = py[j] - py[i];
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 1e-6) continue;
+      let diff = (d - rest) / d;
+      diff *= diff > 0 ? k : 0.12;
+      const cx = dx * diff / w, cy = dy * diff / w;
+      px[i] += cx * w1; py[i] += cy * w1; px[j] -= cx * w2; py[j] -= cy * w2;
+    }
+    // Light bending stiffness: prevent hairpin kinks (yarn has body)
+    if ((it & 3) === 0) {
+      const minB = rest * 1.5;
+      for (let i = 0; i < N; i++) {
+        const j = cyc(i + 2);
+        const w1 = invm[i], w2 = invm[j], w = w1 + w2;
+        if (w === 0) continue;
+        const dx = px[j] - px[i], dy = py[j] - py[i], d = Math.hypot(dx, dy);
+        if (d >= minB || d < 1e-6) continue;
+        const c = (d - minB) / d * 0.08 / w;
+        px[i] += dx * c * w1; py[i] += dy * c * w1; px[j] -= dx * c * w2; py[j] -= dy * c * w2;
+      }
+    }
+    // Crossing friction nodes (soft)
+    for (const v of vias) {
+      const i = v.a.i; if (pinMask[i]) continue;
+      const st = 0.25 * (v.a.str ?? 1);
+      px[i] += (v.t.x - px[i]) * st; py[i] += (v.t.y - py[i]) * st;
+    }
+    applyPins();
+  }
+
+  // Hard maximum-length clamp: no segment may exceed rest × maxStretch
+  const maxL = rest * maxS;
+  let worst = 0;
+  for (let pass = 0; pass < 4; pass++) {
+    const fwd = (pass & 1) === 0;
+    for (let s = 0; s < N; s++) {
+      const i = fwd ? s : N - 1 - s, j = i === N - 1 ? 0 : i + 1;
+      const w1 = invm[i], w2 = invm[j], w = w1 + w2;
+      const dx = px[j] - px[i], dy = py[j] - py[i], d = Math.sqrt(dx * dx + dy * dy);
+      if (pass === 3 && d / rest > worst && w > 0) worst = d / rest;
+      if (w === 0 || d <= maxL) continue;
+      const diff = (d - maxL) / d / w;
+      px[i] += dx * diff * w1; py[i] += dy * diff * w1; px[j] -= dx * diff * w2; py[j] -= dy * diff * w2;
+    }
+  }
+  stats.stretch = worst;
+
+  // Crossing friction slips when the string around it is pulled too tight,
+  // then slowly re-grips once tension drops.
+  for (const a of atts) {
+    if (a.type !== 'v') continue;
+    let mx = 0;
+    for (let s = -4; s < 4; s++) {
+      const i = cyc(a.i + s), j = cyc(i + 1);
+      const r = Math.hypot(px[j] - px[i], py[j] - py[i]) / rest;
+      if (r > mx) mx = r;
+    }
+    const str = a.str ?? 1;
+    a.str = mx > maxS * 0.97 ? Math.max(0, str - 0.2) : Math.min(1, str + 0.004);
+  }
+
+  if (params.selfCollide) selfCollide();
+
+  // Keep the string inside the world
+  const m = 30;
+  for (let i = 0; i < N; i++) {
+    if (px[i] < -m) px[i] = -m; else if (px[i] > worldW + m) px[i] = worldW + m;
+    if (py[i] < -m) py[i] = -m; else if (py[i] > worldH + m) py[i] = worldH + m;
+  }
+  applyPins();
+}
+
+/* Loops slide around fingertips like a pulley: tension equalises
+   between the two sides of each finger loop. */
+function slideLoops() {
+  const pins = sortedPins(true);
+  if (pins.length < 2) return;
+  const rest = curRest();
+  const segLen = (a, b) => { let L = 0; for (let s = a; s !== b; s = cyc(s + 1)) { const t = cyc(s + 1); L += Math.hypot(px[t] - px[s], py[t] - py[s]); } return L; };
+  for (let j = 0; j < pins.length; j++) {
+    const q = pins[j];
+    if (!q.a) continue;
+    const thr = q.a.type === 'f' ? 0.035 : 0.06;
+    const prev = pins[(j - 1 + pins.length) % pins.length], next = pins[(j + 1) % pins.length];
+    const gl = cyc(q.i - prev.i) || N, gr = cyc(next.i - q.i) || N;
+    if (prev === q) continue;
+    const rL = segLen(prev.i, q.i) / (gl * rest), rR = segLen(q.i, next.i) / (gr * rest);
+    if (rL - rR > thr && gr > 7) q.a.i = cyc(q.a.i + 1);
+    else if (rR - rL > thr && gl > 7) q.a.i = cyc(q.a.i - 1);
+  }
+}
+
+/* =====================================================================
+   FORMATION MORPHING
+   ===================================================================== */
+function parseWp(e) {
+  if (typeof e === 'string') return { f: e, z: 0.5 };
+  if (e.f) return { f: e.f, z: e.z ?? 0.5 };
+  return { v: e.v, z: e.z ?? 0.5 };
+}
+function buildTargets(key) {
+  const fm = FORMS[key], H = fm.holder;
+  const wps = fm.path.map(parseWp);
+  for (const wp of wps) {
+    if (wp.f) {
+      const F = fingerByCode(H, wp.f); wp.F = F.idx;
+      const out = F.side === 'L' ? -1 : 1;
+      wp.x = F.hx + out * FR; wp.y = F.hy;
+    } else { const p = uwWorld(H, wp.v[0], wp.v[1]); wp.x = p.x; wp.y = p.y; }
+  }
+  const m = wps.length, lens = [];
+  let L = 0;
+  for (let k = 0; k < m; k++) { const a = wps[k], b = wps[(k + 1) % m]; const d = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)); lens.push(d); L += d; }
+  const counts = lens.map(d => Math.max(7, Math.round(N * d / L)));
+  let sum = counts.reduce((s, c) => s + c, 0);
+  while (sum !== N) {
+    let bi = 0;
+    for (let k = 1; k < m; k++) if (counts[k] > counts[bi]) bi = k;
+    counts[bi] += sum < N ? 1 : -1; sum += sum < N ? 1 : -1;
+  }
+  const Tx = new Float32Array(N), Ty = new Float32Array(N), Tz = new Float32Array(N), wIdx = [];
+  let idx = 0;
+  for (let k = 0; k < m; k++) {
+    const a = wps[k], b = wps[(k + 1) % m];
+    wIdx.push(idx);
+    for (let s = 0; s < counts[k]; s++, idx++) {
+      const t = s / counts[k];
+      Tx[idx] = a.x + (b.x - a.x) * t; Ty[idx] = a.y + (b.y - a.y) * t;
+      Tz[idx] = a.z + (b.z - a.z) * t;
+    }
+  }
+  return { key, H, wps, Tx, Ty, Tz, wIdx, L };
+}
+const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function morphTo(key, opts = {}) {
+  if (morph) finishMorph();
+  if (!opts.noUndo) pushUndo();
+  clearInteractions();
+  clearTimeout(guided.timer);
+  const T = buildTargets(key);
+  // Best cyclic alignment (offset + direction) so particles travel the shortest way
+  let best = Infinity, bo = 0, bd = 1;
+  for (const d of [1, -1]) for (let o = 0; o < N; o += 2) {
+    let s = 0;
+    for (let i = 0; i < N; i += 4) { const k = cyc(o + d * i); const dx = px[i] - T.Tx[k], dy = py[i] - T.Ty[k]; s += dx * dx + dy * dy; if (s > best) break; }
+    if (s < best) { best = s; bo = o; bd = d; }
+  }
+  const tx = new Float32Array(N), ty = new Float32Array(N), tz = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const k = cyc(bo + bd * i); tx[i] = T.Tx[k]; ty[i] = T.Ty[k]; tz[i] = T.Tz[k]; }
+  const wpParticle = T.wIdx.map(w => cyc(bd * (w - bo)));
+  atts = [];
+  morph = { start: performance.now(), dur: opts.instant ? 0 : (opts.dur || 1300), key, T, d: bd, wpParticle,
+            fx: px.slice(), fy: py.slice(), fz: pz.slice(), tx, ty, tz,
+            ff: fingers.map(F => [F.x, F.y]), onDone: opts.onDone };
+  if (opts.instant) finishMorph();
+}
+function updateMorph(now) {
+  const t = morph.dur > 0 ? Math.min(1, (now - morph.start) / morph.dur) : 1;
+  const e = easeInOut(t);
+  const lift = Math.sin(Math.PI * t) * 18;
+  for (let i = 0; i < N; i++) {
+    px[i] = morph.fx[i] + (morph.tx[i] - morph.fx[i]) * e;
+    py[i] = morph.fy[i] + (morph.ty[i] - morph.fy[i]) * e - lift * Math.sin(i / N * TAU * 3 + t * 6) * 0.25;
+    pz[i] = morph.fz[i] + (morph.tz[i] - morph.fz[i]) * e;
+    ox[i] = px[i]; oy[i] = py[i];
+  }
+  fingers.forEach((F, j) => { F.x = morph.ff[j][0] + (F.hx - morph.ff[j][0]) * e; F.y = morph.ff[j][1] + (F.hy - morph.ff[j][1]) * e; });
+  if (t >= 1) finishMorph();
+}
+function finishMorph() {
+  const M = morph; if (!M) return;
+  morph = null;
+  px.set(M.tx); py.set(M.ty); pz.set(M.tz); ox.set(M.tx); oy.set(M.ty);
+  for (const F of fingers) { F.x = F.tx = F.hx; F.y = F.ty = F.hy; F.drag = false; }
+  const fm = FORMS[M.key], m = M.T.wps.length;
+  atts = M.T.wps.map((wp, w) => {
+    const i = M.wpParticle[w];
+    if (wp.f) { const a = { type: 'f', F: wp.F, i, dir: 1 }; return a; }
+    return { type: 'v', i, p: fm.holder, u: wp.v[0], t: wp.v[1] };
+  });
+  layerFingers();
+  for (const a of atts) if (a.type === 'f') a.dir = chooseDir(a);
+  restBase = M.T.L / N;
+  segRanges = M.T.wps.map((wp, w) => {
+    const a = M.wpParticle[w], b = M.wpParticle[(w + 1) % m];
+    let i0, count;
+    if (M.d === 1) { i0 = cyc(a + 3); count = cyc(b - a) - 6; } else { i0 = cyc(b + 3); count = cyc(a - b) - 6; }
+    return { i0, count: Math.max(0, count) };
+  });
+  currentForm = M.key;
+  buildPinMask(); updateWraps(); applyPins();
+  ox.set(px); oy.set(py);
+  if (mode === 'guided') {
+    const si = STEPS.findIndex(s => s.form === M.key);
+    if (si >= 0) guided.step = si;
+    guided.done = (STEPS[guided.step].picks || []).map(() => false);
+  }
+  if (M.onDone) M.onDone();
+  updateUI();
+}
+
+/* =====================================================================
+   UNDO
+   ===================================================================== */
+function snapshot() {
+  return { px: px.slice(), py: py.slice(), pz: pz.slice(), layout,
+           atts: atts.map(a => ({ type: a.type, F: a.F, i: a.i, dir: a.dir, p: a.p, u: a.u, t: a.t })),
+           fingers: fingers.map(F => ({ x: F.x, y: F.y, locked: F.locked })),
+           restBase, currentForm, segRanges: segRanges.map(r => ({ ...r })),
+           step: guided.step, done: guided.done.slice(), mode };
+}
+function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 60) undoStack.shift(); updateUndoBtn(); }
+function undo() {
+  if (morph) finishMorph();
+  const s = undoStack.pop();
+  if (!s) { toast('Nothing to undo'); return; }
+  clearInteractions();
+  clearTimeout(guided.timer);
+  px.set(s.px); py.set(s.py); pz.set(s.pz); ox.set(s.px); oy.set(s.py);
+  atts = s.atts.map(a => ({ ...a }));
+  s.fingers.forEach((f, j) => { const F = fingers[j]; F.x = F.tx = f.x; F.y = F.ty = f.y; F.locked = f.locked; F.drag = false; });
+  restBase = s.restBase; currentForm = s.currentForm; segRanges = s.segRanges;
+  guided.step = s.step; guided.done = s.done;
+  if (s.layout !== layout) remapLayout(s.layout, layout);
+  buildPinMask(); updateWraps(); applyPins(); ox.set(px); oy.set(py);
+  toast('Undone');
+  updateUI();
+}
+
+/* =====================================================================
+   INTERACTION HELPERS
+   ===================================================================== */
+function clearInteractions() {
+  pinches = [];
+  for (const F of fingers) F.drag = false;
+  for (const rec of pointers.values()) clearTimeout(rec.lp);
+  pointers.clear();
+}
+function nearestFinger(x, y, maxD) {
+  let best = null, bd = maxD;
+  for (const F of fingers) { const d = Math.hypot(F.x - x, F.y - y); if (d < bd) { bd = d; best = F; } }
+  return best ? { F: best, d: bd } : null;
+}
+function nearestParticle(x, y, maxD) {
+  let best = -1, bd = maxD * maxD;
+  for (let i = 0; i < N; i++) { const dx = px[i] - x, dy = py[i] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+function liftStrand(i) {
+  let zMax = 0; for (let k = 0; k < N; k++) if (pz[k] > zMax) zMax = pz[k];
+  const top = zMax + 0.35;
+  for (let s = -16; s <= 16; s++) {
+    const k = cyc(i + s), w = Math.exp(-(s * s) / 90);
+    pz[k] = Math.max(pz[k], pz[k] + (top - pz[k]) * w);
+  }
+  if (top > 4) { // renormalise depth range
+    let mn = Infinity, mx = -Infinity;
+    for (let k = 0; k < N; k++) { mn = Math.min(mn, pz[k]); mx = Math.max(mx, pz[k]); }
+    for (let k = 0; k < N; k++) pz[k] = (pz[k] - mn) / Math.max(1e-6, mx - mn) * 2;
+  }
+}
+function attachLoop(i, F) {
+  for (let j = atts.length - 1; j >= 0; j--) {
+    const a = atts[j];
+    if (a.type === 'v' && cycDist(a.i, i) < 4) atts.splice(j, 1);
+  }
+  for (const a of atts) {
+    if (a.type === 'f' && cycDist(a.i, i) < 4) return a.F === F.idx ? 'same' : false;
+  }
+  const a = { type: 'f', F: F.idx, i, dir: 1 };
+  atts.push(a);
+  layerFingers();
+  a.dir = chooseDir(a);
+  return true;
+}
+function dropLoops(F) {
+  const before = atts.length;
+  if (before === atts.filter(a => !(a.type === 'f' && a.F === F.idx)).length) { toast(`${fingerLabel(F)} holds no loops`); return; }
+  pushUndo();
+  atts = atts.filter(a => !(a.type === 'f' && a.F === F.idx));
+  toast(`Dropped loops from ${fingerLabel(F)}`);
+}
+function toggleLock(F, state) {
+  F.locked = state === undefined ? !F.locked : state;
+  toast(`${fingerLabel(F)} ${F.locked ? 'pinned 🔒' : 'unpinned'}`);
+}
+
+/* =====================================================================
+   POINTER INPUT (mouse, pen, multi-touch)
+   ===================================================================== */
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const w = toWorld(e);
+  const hit = nearestFinger(w.x, w.y, FR * 1.8);
+  if (hit) dropLoops(hit.F);
+});
+canvas.addEventListener('pointerdown', e => {
+  if (e.button === 2) return;
+  e.preventDefault();
+  if (morph) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  const w = toWorld(e);
+  const touch = e.pointerType !== 'mouse';
+  const tol = (touch ? 24 : 12) / view.s;
+  const hitF = nearestFinger(w.x, w.y, FR + tol);
+  const pi = nearestParticle(w.x, w.y, tol);
+  let target = null;
+  if (lockMode && hitF) target = 'finger';
+  else if (grabMode === 'finger') target = hitF ? 'finger' : null;
+  else if (grabMode === 'string') target = pi >= 0 ? 'string' : null;
+  else {
+    if (hitF && hitF.d <= FR * 0.95 + (touch ? 8 : 1) / view.s) target = 'finger';
+    else if (pi >= 0) target = 'string';
+    else if (hitF) target = 'finger';
+  }
+  if (!target) return;
+
+  if (target === 'finger') {
+    const F = hitF.F;
+    const rec = { type: 'finger', F, offx: F.x - w.x, offy: F.y - w.y, sx: e.clientX, sy: e.clientY, moved: false, wasLocked: F.locked, undone: false };
+    if (F.locked && !lockMode) rec.type = 'lockedTap';
+    else {
+      if (lockMode) F.locked = false;
+      F.drag = true; F.tx = F.x; F.ty = F.y;
+    }
+    rec.lp = setTimeout(() => { if (!rec.moved) { rec.longPressed = true; F.drag = false; if (lockMode) F.locked = rec.wasLocked; dropLoops(F); } }, 650);
+    pointers.set(e.pointerId, rec);
+    return;
+  }
+  // String pinch
+  pushUndo();
+  const attHit = atts.findIndex(a => a.type === 'f' && cycDist(a.i, pi) <= 2);
+  if (attHit >= 0) {
+    const F = fingers[atts[attHit].F];
+    if (F.locked) { toast(`${fingerLabel(F)} is pinned — unpin it to lift its loop`); undoStack.pop(); updateUndoBtn(); return; }
+    atts.splice(attHit, 1);
+    toast(`Lifted loop off ${fingerLabel(F)}`);
+  }
+  const viaHit = atts.findIndex(a => a.type === 'v' && cycDist(a.i, pi) <= 3);
+  if (viaHit >= 0) atts.splice(viaHit, 1);
+  if (pinches.some(P => cycDist(P.i, pi) < 3)) { undoStack.pop(); updateUndoBtn(); return; }
+  const P = { i: pi, x: px[pi], y: py[pi], tx: w.x, ty: w.y };
+  pinches.push(P);
+  liftStrand(pi);
+  pointers.set(e.pointerId, { type: 'pinch', P });
+});
+canvas.addEventListener('pointermove', e => {
+  const rec = pointers.get(e.pointerId);
+  const w = toWorld(e);
+  if (!rec) {
+    if (e.pointerType === 'mouse') {
+      const hf = nearestFinger(w.x, w.y, FR + 12 / view.s);
+      const pi = hf ? -1 : nearestParticle(w.x, w.y, 12 / view.s);
+      hover = hf ? hf.F : null;
+      canvas.style.cursor = morph ? 'progress' : (hf || pi >= 0 ? 'grab' : 'crosshair');
+    }
+    return;
+  }
+  canvas.style.cursor = 'grabbing';
+  if (rec.type === 'finger' || rec.type === 'lockedTap') {
+    if (Math.hypot(e.clientX - rec.sx, e.clientY - rec.sy) > 6) { rec.moved = true; clearTimeout(rec.lp); }
+    if (rec.type === 'lockedTap') {
+      if (rec.moved && !rec.warned) { rec.warned = true; toast(`${fingerLabel(rec.F)} is pinned — double-tap or use the Lock tool to move it`); }
+      return;
+    }
+    if (rec.moved && !rec.undone) { rec.undone = true; pushUndo(); }
+    rec.F.tx = w.x + rec.offx; rec.F.ty = w.y + rec.offy;
+  } else if (rec.type === 'pinch') {
+    rec.P.tx = w.x; rec.P.ty = w.y;
+  }
+});
+function endPointer(e, cancelled) {
+  const rec = pointers.get(e.pointerId);
+  if (!rec) return;
+  pointers.delete(e.pointerId);
+  clearTimeout(rec.lp);
+  canvas.style.cursor = 'crosshair';
+  const w = toWorld(e);
+  if (rec.type === 'finger' || rec.type === 'lockedTap') {
+    const F = rec.F;
+    F.drag = false;
+    if (rec.longPressed) return;
+    if (lockMode) {
+      F.locked = rec.moved ? true : !rec.wasLocked;
+      toast(`${fingerLabel(F)} ${F.locked ? 'pinned 🔒' : 'unpinned'}`);
+    } else if (!rec.moved && !cancelled) {
+      const now = performance.now();
+      if (lastTap.F === F.idx && now - lastTap.t < 330) { toggleLock(F); lastTap.F = -1; }
+      else lastTap = { F: F.idx, t: now };
+    }
+    return;
+  }
+  if (rec.type === 'pinch') {
+    const P = rec.P;
+    pinches = pinches.filter(q => q !== P);
+    if (cancelled) return;
+    // Guided pick?
+    if (mode === 'guided' && STEPS[guided.step].next) {
+      const st = STEPS[guided.step], nextH = FORMS[st.next].holder;
+      for (let k = 0; k < st.picks.length; k++) {
+        if (guided.done[k]) continue;
+        const pk = st.picks[k], F = fingerByCode(nextH, pk.to);
+        if (inRange(P.i, segRanges[pk.seg]) && Math.min(Math.hypot(F.x - w.x, F.y - w.y), Math.hypot(F.hx - w.x, F.hy - w.y)) < FR * 3.6) {
+          guided.done[k] = true;
+          attachLoop(P.i, F);
+          const left = guided.done.filter(d => !d).length;
+          toast(left ? `Nice! ${left} more to go` : 'Perfect — forming the next figure…');
+          if (!left) guided.timer = setTimeout(() => morphTo(st.next, { noUndo: false }), 650);
+          updateUI();
+          return;
+        }
+      }
+    }
+    const hit = nearestFinger(w.x, w.y, FR * 2.8);
+    if (hit) {
+      const r = attachLoop(P.i, hit.F);
+      if (r === true) toast(`Looped onto ${fingerLabel(hit.F)}`);
+      else if (r === false) toast('Too close to another loop on the string');
+    }
+  }
+}
+canvas.addEventListener('pointerup', e => endPointer(e, false));
+canvas.addEventListener('pointercancel', e => endPointer(e, true));
+canvas.addEventListener('lostpointercapture', e => endPointer(e, true));
+canvas.addEventListener('pointerleave', () => { hover = null; });
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+function buildWrapSegs() {
+  wsAtt.fill(-1);
+  atts.forEach((a, ai) => {
+    if (a.type !== 'f' || a.cx === undefined) return;
+    const k0 = cyc(a.i - 1);
+    wsAtt[k0] = ai; wsHalf[k0] = 0; wsAtt[a.i] = ai; wsHalf[a.i] = 1;
+  });
+  cum[0] = 0;
+  for (let k = 0; k < N; k++) {
+    const ai = wsAtt[k];
+    const L = ai >= 0 ? atts[ai].R * atts[ai].len / 2 : Math.hypot(px[cyc(k + 1)] - px[k], py[cyc(k + 1)] - py[k]);
+    cum[k + 1] = cum[k] + L;
+  }
+}
+function tracePath(i0, count) {
+  ctx.moveTo(px[i0], py[i0]);
+  for (let s = 0; s < count; s++) {
+    const k = (i0 + s) % N, k1 = k === N - 1 ? 0 : k + 1;
+    const ai = wsAtt[k];
+    if (ai >= 0) {
+      const a = atts[ai], h = a.len / 2 * a.dir, a0 = a.tIn + (wsHalf[k] ? h : 0);
+      ctx.arc(a.cx, a.cy, a.R, a0, a0 + h, a.dir < 0);
+    } else ctx.lineTo(px[k1], py[k1]);
+  }
+}
+function addTicks(i0, count) {
+  const sp = SW * 0.95, hw = SW * 0.5, sk = SW * 0.42;
+  for (let s = 0; s < count; s++) {
+    const k = (i0 + s) % N; if (wsAtt[k] >= 0) continue;
+    const k1 = k === N - 1 ? 0 : k + 1;
+    const ax = px[k], ay = py[k], dx = px[k1] - ax, dy = py[k1] - ay, d = Math.hypot(dx, dy);
+    if (d < 0.01) continue;
+    const tx = dx / d, ty = dy / d, nx = -ty, ny = tx;
+    let q = (sp - (cum[k] % sp)) % sp;
+    for (; q < d; q += sp) {
+      const x = ax + tx * q, y = ay + ty * q;
+      ctx.moveTo(x + nx * hw - tx * sk, y + ny * hw - ty * sk);
+      ctx.lineTo(x - nx * hw + tx * sk, y - ny * hw + ty * sk);
+    }
+  }
+}
+function drawBody(i0, count, now) {
+  const mat = MATERIALS[params.material];
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (mat.glow) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = mat.glow; ctx.lineWidth = SW * 3.4;
+    ctx.beginPath(); tracePath(i0, count); ctx.stroke(); ctx.restore();
+  }
+  ctx.strokeStyle = mat.edge; ctx.lineWidth = SW + 1.8;
+  ctx.beginPath(); tracePath(i0, count); ctx.stroke();
+  if (mat.rainbow) {
+    ctx.lineWidth = SW;
+    for (let c = 0; c < count; c += 6) {
+      const n = Math.min(6, count - c), k0 = (i0 + c) % N;
+      ctx.strokeStyle = `hsl(${((k0 / N) * 360 + now * 0.03) % 360},92%,60%)`;
+      ctx.beginPath(); tracePath(k0, n); ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = mat.main; ctx.lineWidth = SW;
+    ctx.beginPath(); tracePath(i0, count); ctx.stroke();
+  }
+  ctx.strokeStyle = mat.tick; ctx.lineWidth = 1.35; ctx.lineCap = 'butt';
+  ctx.beginPath(); addTicks(i0, count); ctx.stroke();
+  ctx.save(); ctx.translate(-SW * 0.14, -SW * 0.16);
+  ctx.lineCap = 'round'; ctx.strokeStyle = mat.hi; ctx.lineWidth = SW * 0.26;
+  ctx.beginPath(); tracePath(i0, count); ctx.stroke(); ctx.restore();
+}
+function findCrossings() {
+  crossings.length = 0;
+  const minx = new Float32Array(N), maxx = new Float32Array(N), miny = new Float32Array(N), maxy = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const j = i === N - 1 ? 0 : i + 1;
+    minx[i] = Math.min(px[i], px[j]); maxx[i] = Math.max(px[i], px[j]);
+    miny[i] = Math.min(py[i], py[j]); maxy[i] = Math.max(py[i], py[j]);
+  }
+  for (let i = 0; i < N; i++) {
+    if (wsAtt[i] >= 0) continue;
+    const i1 = i === N - 1 ? 0 : i + 1;
+    const ax = px[i], ay = py[i], bx = px[i1], by = py[i1];
+    for (let j = i + 4; j < N; j++) {
+      if (N - (j - i) < 4) continue;
+      if (maxx[j] < minx[i] || minx[j] > maxx[i] || maxy[j] < miny[i] || miny[j] > maxy[i]) continue;
+      if (wsAtt[j] >= 0) continue;
+      const j1 = j === N - 1 ? 0 : j + 1;
+      const cx = px[j], cy = py[j], dx = px[j1], dy = py[j1];
+      const r1x = bx - ax, r1y = by - ay, r2x = dx - cx, r2y = dy - cy;
+      const den = r1x * r2y - r1y * r2x;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((cx - ax) * r2y - (cy - ay) * r2x) / den;
+      const u = ((cx - ax) * r1y - (cy - ay) * r1x) / den;
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+      const zi = pz[i] + (pz[i1] - pz[i]) * t, zj = pz[j] + (pz[j1] - pz[j]) * u;
+      const overI = zi > zj + 1e-4 || (Math.abs(zi - zj) <= 1e-4 && i > j);
+      crossings.push({ over: overI ? i : j, z: Math.max(zi, zj), x: ax + r1x * t, y: ay + r1y * t });
+      if (crossings.length > 400) return;
+    }
+  }
+  crossings.sort((a, b) => a.z - b.z);
+}
+function drawString(now) {
+  buildWrapSegs();
+  // Drop shadow of the whole loop
+  ctx.save();
+  ctx.translate(4, 7); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.36)'; ctx.lineWidth = SW + 3;
+  ctx.beginPath(); tracePath(0, N); ctx.stroke();
+  ctx.restore();
+  drawBody(0, N, now);
+  // Over/under: redraw the over strand at every crossing, cutting a gap in the under strand
+  findCrossings();
+  for (const c of crossings) {
+    const k = c.over;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    ctx.strokeStyle = HALO; ctx.lineWidth = SW + 7;
+    ctx.beginPath(); tracePath(cyc(k - 2), 5); ctx.stroke();
+    ctx.save(); ctx.translate(2.5, 4);
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = SW + 1;
+    ctx.beginPath(); tracePath(cyc(k - 2), 5); ctx.stroke(); ctx.restore();
+    drawBody(cyc(k - 3), 7, now);
+  }
+}
+
+function roundRect(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function currentHolder() { return morph ? FORMS[morph.key].holder : (FORMS[currentForm] ? FORMS[currentForm].holder : 1); }
+
+function drawRegions() {
+  const holder = currentHolder();
+  for (const p of [1, 2]) {
+    const o = regionOrigin(p);
+    const g = ctx.createRadialGradient(o.x + REG_W / 2, o.y + REG_H / 2, 40, o.x + REG_W / 2, o.y + REG_H / 2, REG_W * 0.7);
+    g.addColorStop(0, p === 1 ? '#171b30' : '#13202a'); g.addColorStop(1, '#0e111c');
+    ctx.fillStyle = g;
+    ctx.beginPath(); roundRect(o.x + 8, o.y + 8, REG_W - 16, REG_H - 16, 26); ctx.fill();
+    ctx.strokeStyle = p === holder ? (p === 1 ? 'rgba(124,128,255,0.35)' : 'rgba(61,214,200,0.35)') : 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 2; ctx.stroke();
+    // dot grid
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let gx = 60; gx < REG_W - 40; gx += 40) for (let gy = 50; gy < REG_H - 40; gy += 40) ctx.fillRect(o.x + gx, o.y + gy, 2, 2);
+    // label
+    ctx.font = '700 22px ui-sans-serif,system-ui,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = p === 1 ? 'rgba(185,188,255,0.55)' : 'rgba(143,240,228,0.55)';
+    const ly = p === 1 ? o.y + REG_H - 30 : o.y + 32;
+    ctx.fillText(`PLAYER ${p}${p === holder ? '  •  holding' : ''}`, o.x + REG_W / 2, ly);
+    ctx.font = '600 14px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillText(p === 1 ? 'near side ↓' : 'near side ↑', o.x + REG_W / 2, p === 1 ? ly - 24 : ly + 24);
+  }
+}
+function drawHand(p, side, active) {
+  const fs = [0, 1, 2, 3, 4].map(f => fingers[fingerIdx(p, side, f)]);
+  const out = side === 'L' ? -1 : 1;
+  let dx = 0, dy = 0;
+  for (const F of fs) { dx += F.x - F.hx; dy += F.y - F.hy; }
+  dx /= 5; dy /= 5;
+  const dm = Math.hypot(dx, dy); if (dm > 90) { dx *= 90 / dm; dy *= 90 / dm; }
+  const palmX = fs[2].hx + dx + out * 72;
+  const yT = fs[0].hy + dy, yP = fs[4].hy + dy;
+  const top = Math.min(yT, yP) - 28, bot = Math.max(yT, yP) + 28;
+  const o = regionOrigin(p);
+  const base = p === 1 ? ['#5a5fa8', '#3a3e72', '#6d73c4'] : ['#3c8590', '#265860', '#4ea3ad'];
+  ctx.save();
+  ctx.globalAlpha = active ? 1 : 0.55;
+  // forearm toward the player
+  const armStartY = p === 1 ? bot - 30 : top + 30;
+  const armEndY = p === 1 ? o.y + REG_H + 120 : o.y - 120;
+  ctx.strokeStyle = base[1]; ctx.lineCap = 'round'; ctx.lineWidth = 78;
+  ctx.beginPath(); ctx.moveTo(palmX, armStartY); ctx.lineTo(palmX + out * 70, armEndY); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 60; ctx.stroke();
+  // palm (seen edge-on from above)
+  const pg = ctx.createLinearGradient(palmX - 36, 0, palmX + 36, 0);
+  pg.addColorStop(0, out < 0 ? base[1] : base[0]); pg.addColorStop(1, out < 0 ? base[0] : base[1]);
+  ctx.fillStyle = pg;
+  ctx.beginPath(); roundRect(palmX - 36, top, 72, bot - top, 32); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 2; ctx.stroke();
+  // fingers
+  for (const F of fs) {
+    const kx = palmX - out * 24, ky = F.hy + dy;
+    const wdt = F.f === 0 ? 25 : F.f === 4 ? 17 : 20;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = wdt + 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(kx, ky + 3); ctx.lineTo(F.x, F.y + 3); ctx.stroke();
+    ctx.strokeStyle = base[0]; ctx.lineWidth = wdt;
+    ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(F.x, F.y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = wdt * 0.35;
+    ctx.beginPath(); ctx.moveTo(kx, ky - wdt * 0.2); ctx.lineTo(F.x, F.y - wdt * 0.2); ctx.stroke();
+  }
+  // fingertip pegs
+  for (const F of fs) {
+    const rg = ctx.createRadialGradient(F.x - 4, F.y - 5, 2, F.x, F.y, FR);
+    rg.addColorStop(0, base[2]); rg.addColorStop(1, base[1]);
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(F.x, F.y, FR, 0, TAU); ctx.fill();
+    ctx.strokeStyle = hover === F ? '#ffffff' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = hover === F ? 2.5 : 1.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,235,225,0.22)';
+    ctx.beginPath(); ctx.ellipse(F.x - 2, F.y - 4, 5, 3.5, -0.3, 0, TAU); ctx.fill();
+    if (params.labels) {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '700 11px ui-sans-serif,system-ui,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(FLETTER[F.f], F.x, F.y + 1);
+    }
+  }
+  ctx.restore();
+}
+function drawLock(x, y) {
+  ctx.save();
+  ctx.translate(x + FR * 0.95, y - FR * 0.95);
+  ctx.fillStyle = '#ffb547'; ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, -3, 4, Math.PI, 0); ctx.stroke();
+  ctx.beginPath(); roundRect(-6, -3, 12, 9, 2); ctx.fill();
+  ctx.fillStyle = '#3b2c12'; ctx.fillRect(-1, 0, 2, 3);
+  ctx.restore();
+}
+function drawFingerOverlays(now) {
+  for (const F of fingers) {
+    if (F.locked) {
+      ctx.strokeStyle = 'rgba(255,181,71,0.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(F.x, F.y, FR + 8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      drawLock(F.x, F.y);
+    }
+    if (F.drag) {
+      ctx.strokeStyle = 'rgba(124,156,255,0.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(F.x, F.y, FR + 6 + Math.sin(now / 120) * 1.5, 0, TAU); ctx.stroke();
+    }
+  }
+  for (const P of pinches) {
+    ctx.fillStyle = 'rgba(124,156,255,0.18)';
+    ctx.beginPath(); ctx.arc(P.x, P.y, 20, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,185,255,0.95)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(P.x, P.y, 11, 0, TAU); ctx.stroke();
+  }
+}
+function drawGuides(now) {
+  if (mode !== 'guided' || morph) return;
+  const st = STEPS[guided.step];
+  if (!st || !st.next) return;
+  const nextH = FORMS[st.next].holder;
+  const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+  st.picks.forEach((pk, k) => {
+    const F = fingerByCode(nextH, pk.to);
+    const r = segRanges[pk.seg];
+    if (guided.done[k]) {
+      ctx.strokeStyle = 'rgba(46,204,143,0.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(F.x, F.y, FR + 14, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(F.x - 7, F.y + FR + 26); ctx.lineTo(F.x - 2, F.y + FR + 31); ctx.lineTo(F.x + 8, F.y + FR + 20); ctx.stroke();
+      return;
+    }
+    if (!r || r.count < 1) return;
+    // highlight the strand to scoop
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(255,214,90,${0.18 + 0.22 * pulse})`; ctx.lineWidth = SW + 16;
+    ctx.beginPath(); tracePath(r.i0, r.count); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,230,140,${0.5 + 0.4 * pulse})`; ctx.lineWidth = 2;
+    ctx.setLineDash([10, 8]); ctx.lineDashOffset = -now / 40;
+    ctx.beginPath(); tracePath(r.i0, r.count); ctx.stroke();
+    ctx.restore();
+    // target ring
+    const rr = FR + 14 + pulse * 6;
+    ctx.strokeStyle = `rgba(255,214,90,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 3;
+    ctx.setLineDash([7, 6]); ctx.lineDashOffset = now / 50;
+    ctx.beginPath(); ctx.arc(F.x, F.y, rr, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(F.x, F.y, FR * 3.6, 0, TAU);
+    ctx.fillStyle = 'rgba(255,214,90,0.05)'; ctx.fill();
+    // arrow from strand to target
+    const mi = cyc(r.i0 + Math.floor(r.count / 2));
+    const sx = px[mi], sy = py[mi], ex = F.x, ey = F.y;
+    const mx = (sx + ex) / 2, my = (sy + ey) / 2, ddx = ex - sx, ddy = ey - sy, dd = Math.hypot(ddx, ddy) || 1;
+    const cxp = mx - ddy / dd * dd * 0.18 * (k % 2 ? -1 : 1), cyp = my + ddx / dd * dd * 0.18 * (k % 2 ? -1 : 1);
+    const ux = ex - cxp, uy = ey - cyp, ul = Math.hypot(ux, uy) || 1;
+    const tipx = ex - ux / ul * (rr + 4), tipy = ey - uy / ul * (rr + 4);
+    ctx.strokeStyle = 'rgba(255,214,90,0.55)'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 7]); ctx.lineDashOffset = -now / 30;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(cxp, cyp, tipx, tipy); ctx.stroke(); ctx.setLineDash([]);
+    const ang = Math.atan2(tipy - cyp, tipx - cxp);
+    ctx.fillStyle = 'rgba(255,214,90,0.85)';
+    ctx.beginPath(); ctx.moveTo(tipx, tipy);
+    ctx.lineTo(tipx - Math.cos(ang - 0.45) * 14, tipy - Math.sin(ang - 0.45) * 14);
+    ctx.lineTo(tipx - Math.cos(ang + 0.45) * 14, tipy - Math.sin(ang + 0.45) * 14); ctx.closePath(); ctx.fill();
+    // label
+    ctx.font = '700 15px ui-sans-serif,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lab = `${k + 1}. ${fingerLabel(F)}`;
+    const ty = F.y + (F.p === 1 ? FR + 40 : -FR - 40);
+    const tw = ctx.measureText(lab).width + 14;
+    ctx.fillStyle = 'rgba(20,18,8,0.85)'; ctx.beginPath(); roundRect(F.x - tw / 2, ty - 12, tw, 24, 8); ctx.fill();
+    ctx.fillStyle = '#ffd65a'; ctx.fillText(lab, F.x, ty + 1);
+    // number badge on strand
+    ctx.fillStyle = '#ffd65a'; ctx.beginPath(); ctx.arc(sx, sy, 11, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1b1606'; ctx.font = '800 13px ui-sans-serif,system-ui,sans-serif'; ctx.fillText(String(k + 1), sx, sy + 1);
+  });
+}
+
+function render(now) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.dpr * view.ox, view.dpr * view.oy);
+  drawRegions();
+  const holder = currentHolder();
+  for (const p of [1, 2]) for (const side of ['L', 'R']) drawHand(p, side, p === holder);
+  drawString(now);
+  drawFingerOverlays(now);
+  drawGuides(now);
+}
+
+/* =====================================================================
+   MAIN LOOP
+   ===================================================================== */
+let last = performance.now(), acc = 0, fpsAcc = 0, fpsN = 0, statT = 0;
+const H = 1 / 120;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  fpsAcc += dt; fpsN++;
+  if (morph) updateMorph(now);
+  else {
+    acc += dt;
+    let n = 0;
+    while (acc >= H && n < 5) { physicsStep(H); acc -= H; n++; }
+    if (n === 5) acc = 0;
+    frameNo++;
+    if (params.slide && frameNo % 4 === 0) slideLoops();
+  }
+  render(now);
+  if (now - statT > 500) {
+    stats.fps = fpsN / Math.max(1e-6, fpsAcc); fpsAcc = 0; fpsN = 0; statT = now;
+    statsEl.textContent = `${Math.round(stats.fps)} FPS · ${N} segments · ${crossings.length} crossings · stretch ${Math.round(Math.max(0, stats.stretch - 1) * 100)}%`;
+  }
+  requestAnimationFrame(frame);
+}
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const statsEl = $('stats');
+const toastEl = $('toast');
+let toastT = null;
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+function updateUndoBtn() { $('undoBtn').disabled = undoStack.length === 0; }
+
+const formSel = $('formSel');
+for (const k of PRESETS) { const o = document.createElement('option'); o.value = k; o.textContent = FORMS[k].name; formSel.appendChild(o); }
+
+const dotsEl = $('stepDots');
+STEPS.forEach((s, i) => {
+  const d = document.createElement('span'); d.title = s.title;
+  d.addEventListener('click', () => { if (mode === 'guided') morphTo(STEPS[i].form); });
+  dotsEl.appendChild(d);
+});
+
+function updateUI() {
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('guideCard').style.display = mode === 'guided' ? '' : 'none';
+  $('formLbl').textContent = mode === 'guided' ? 'Jump to formation' : 'Formation presets';
+  $('morphBtn').textContent = mode === 'guided' ? 'Go' : 'Morph';
+  if (PRESETS.includes(currentForm)) formSel.value = currentForm;
+  const fm = FORMS[currentForm];
+  $('hudTitle').textContent = fm ? fm.name : 'Free form';
+  $('hudSub').textContent = mode === 'guided' ? `Guided tutorial · step ${guided.step + 1} of ${STEPS.length}` : 'Free play · drag fingers, pinch & loop the string';
+  if (mode === 'guided') {
+    const st = STEPS[guided.step];
+    $('stepNum').textContent = `Step ${guided.step + 1} / ${STEPS.length}`;
+    const h = FORMS[st.form].holder;
+    const tag = $('holderTag'); tag.textContent = `Player ${h} holds`; tag.className = `tag p${h}`;
+    $('stepTitle').textContent = st.title;
+    $('stepText').textContent = st.text;
+    const ul = $('pickList'); ul.innerHTML = '';
+    if (st.next) {
+      const nh = FORMS[st.next].holder;
+      st.picks.forEach((pk, k) => {
+        const li = document.createElement('li');
+        if (guided.done[k]) li.className = 'done';
+        li.innerHTML = `<span class="box">${guided.done[k] ? '✓' : ''}</span><span>Drag glowing strand <b>${k + 1}</b> into the ring on <b>${fingerLabel(fingerByCode(nh, pk.to))}</b></span>`;
+        ul.appendChild(li);
+      });
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="box" style="border-color:#7c9cff"></span><span>Result: <b>${FORMS[st.next].name}</b> (held by Player ${nh})</span>`;
+      ul.appendChild(li);
+    }
+    $('prevStep').disabled = guided.step === 0;
+    $('nextStep').disabled = guided.step === STEPS.length - 1;
+    $('autoStep').textContent = st.next ? 'Auto-perform' : 'Restart ⟲';
+    [...dotsEl.children].forEach((d, i) => { d.className = i === guided.step ? 'on' : (i < guided.step ? 'past' : ''); });
+  }
+  updateUndoBtn();
+}
+
+document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => {
+  if (mode === b.dataset.mode) return;
+  mode = b.dataset.mode;
+  if (mode === 'guided') {
+    const si = STEPS.findIndex(s => s.form === currentForm);
+    if (si >= 0 && atts.length) { guided.step = si; guided.done = STEPS[si].picks.map(() => false); updateUI(); }
+    else { guided.step = 0; morphTo(STEPS[0].form); }
+    toast('Guided tutorial: follow the glowing strands');
+  } else {
+    clearTimeout(guided.timer);
+    toast('Free play: the string is all yours');
+  }
+  updateUI();
+}));
+document.querySelectorAll('#grabSeg button').forEach(b => b.addEventListener('click', () => {
+  grabMode = b.dataset.g;
+  document.querySelectorAll('#grabSeg button').forEach(x => x.classList.toggle('on', x === b));
+}));
+function setLockMode(v) {
+  lockMode = v; $('lockBtn').classList.toggle('on', v);
+  toast(v ? 'Lock tool on: tap a fingertip to pin/unpin, or drag it and it stays pinned' : 'Lock tool off');
+}
+$('lockBtn').addEventListener('click', () => setLockMode(!lockMode));
+$('unlockAll').addEventListener('click', () => { fingers.forEach(F => F.locked = false); toast('All fingers unpinned'); });
+$('morphBtn').addEventListener('click', () => morphTo(formSel.value));
+formSel.addEventListener('change', () => { if (mode === 'guided') morphTo(formSel.value); });
+$('prevStep').addEventListener('click', () => { if (guided.step > 0) morphTo(STEPS[guided.step - 1].form); });
+$('nextStep').addEventListener('click', () => { if (guided.step < STEPS.length - 1) morphTo(STEPS[guided.step + 1].form); });
+function autoStep() {
+  if (mode !== 'guided') { mode = 'guided'; }
+  const st = STEPS[guided.step];
+  if (st.next) morphTo(st.next, { dur: 1600 }); else morphTo(STEPS[0].form);
+}
+$('autoStep').addEventListener('click', autoStep);
+$('undoBtn').addEventListener('click', undo);
+function resetString() {
+  if (mode === 'guided') { morphTo(STEPS[guided.step].form, { dur: 700 }); toast('Step restarted'); }
+  else { morphTo('pos1', { dur: 900 }); toast('String reset to Position 1'); }
+}
+$('resetBtn').addEventListener('click', resetString);
+
+function bindSlider(key, fmt) {
+  const s = $('s_' + key), v = $('v_' + key);
+  const upd = () => { params[key] = parseFloat(s.value); v.textContent = fmt(params[key]); };
+  s.addEventListener('input', upd); upd();
+}
+bindSlider('tension', x => `${Math.round(x * 100)}%`);
+bindSlider('elasticity', x => `${Math.round((1.02 + x * 0.3 - 1) * 100)}% max stretch`);
+bindSlider('gravity', x => `${Math.round(x * 2400)} u/s²`);
+bindSlider('damping', x => `${(x * 8).toFixed(1)}% / tick`);
+$('c_self').addEventListener('change', e => params.selfCollide = e.target.checked);
+$('c_slide').addEventListener('change', e => params.slide = e.target.checked);
+$('c_hold').addEventListener('change', e => { params.holdX = e.target.checked; toast(params.holdX ? 'Crossings hold by friction' : 'Crossings released: string relaxes to straight lines'); });
+$('c_labels').addEventListener('change', e => params.labels = e.target.checked);
+document.querySelectorAll('#swatches .sw').forEach(b => b.addEventListener('click', () => {
+  params.material = b.dataset.m;
+  document.querySelectorAll('#swatches .sw').forEach(x => x.classList.toggle('on', x === b));
+}));
+
+window.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (e.key === 'r' || e.key === 'R') resetString();
+  else if (e.key === 'l' || e.key === 'L') setLockMode(!lockMode);
+  else if (e.key === ' ') { e.preventDefault(); if (mode === 'guided') autoStep(); }
+});
+
+const ro = new ResizeObserver(() => resize());
+ro.observe(stage);
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+
+/* =====================================================================
+   BOOT
+   ===================================================================== */
+resize();
+for (const F of fingers) { F.x = F.tx = F.hx; F.y = F.ty = F.hy; }
+// start as a loose loop in Player 1's region, then morph to Position 1
+{
+  const o = regionOrigin(1);
+  for (let i = 0; i < N; i++) {
+    const a = i / N * TAU;
+    px[i] = ox[i] = o.x + REG_W / 2 + Math.cos(a) * 300;
+    py[i] = oy[i] = o.y + REG_H / 2 + Math.sin(a) * 180;
+    pz[i] = 0.5;
+  }
+}
+morphTo(STEPS[0].form, { noUndo: true, dur: 1100 });
+updateUI();
+requestAnimationFrame(t => { last = t; frame(t); });
+
+// expose a tiny API for debugging / automation
+window.cradle = { morphTo, undo, N, params,
+  state: () => ({ mode, currentForm, step: guided.step, done: guided.done.slice(), atts: atts.length, crossings: crossings.length, stretch: stats.stretch, undo: undoStack.length }),
+  toScreen: (x, y) => ({ x: x * view.s + view.ox, y: y * view.s + view.oy }),
+  particle: i => ({ x: px[i], y: py[i] }),
+  finger: (p, code) => { const F = fingerByCode(p, code); return { x: F.x, y: F.y, locked: F.locked }; },
+  pickInfo: () => { const st = STEPS[guided.step]; if (!st.next) return []; const nh = FORMS[st.next].holder;
+    return st.picks.map(pk => { const r = segRanges[pk.seg]; const F = fingerByCode(nh, pk.to); return { mid: cyc(r.i0 + Math.floor(r.count / 2)), fx: F.x, fy: F.y }; }); } };
+})();
+</script>
+</body>
+</html>
